@@ -8,6 +8,7 @@ Run: python server.py   ->   http://localhost:8000
 import argparse
 import json
 import math
+import os
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -137,6 +138,74 @@ CREATE TABLE IF NOT EXISTS sessions (
 """
 
 
+PG_SCHEMA = """
+CREATE TABLE IF NOT EXISTS units (
+    id SERIAL PRIMARY KEY,
+    unit_name TEXT NOT NULL UNIQUE,
+    unit_type TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tenants (
+    id SERIAL PRIMARY KEY,
+    unit_id INTEGER NOT NULL UNIQUE REFERENCES units(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    phone TEXT DEFAULT '',
+    rent DOUBLE PRECISION NOT NULL DEFAULT 0,
+    start_date TEXT DEFAULT '',
+    end_date TEXT DEFAULT '',
+    id_card TEXT DEFAULT '',
+    notes TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS payments (
+    id SERIAL PRIMARY KEY,
+    tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    period TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    payment_date TEXT NOT NULL,
+    item TEXT NOT NULL DEFAULT 'rent'
+);
+CREATE TABLE IF NOT EXISTS monthly_bills (
+    tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    period TEXT NOT NULL,
+    rent DOUBLE PRECISION NOT NULL,
+    water DOUBLE PRECISION,
+    electricity DOUBLE PRECISION,
+    PRIMARY KEY(tenant_id, period)
+);
+CREATE TABLE IF NOT EXISTS credits (
+    id SERIAL PRIMARY KEY,
+    person_name TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    credit_date TEXT DEFAULT '',
+    notes TEXT DEFAULT '',
+    direction TEXT NOT NULL DEFAULT 'given',
+    paid DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS expenses (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    expense_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS monthly_reports (
+    period TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS company_payments (
+    period TEXT PRIMARY KEY,
+    water DOUBLE PRECISION,
+    electricity DOUBLE PRECISION
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    expires DOUBLE PRECISION NOT NULL
+);
+"""
+
+
 def in_month_sql(period):
     """Does tenant t's contract cover the month? (b is the month's saved bill, if any.)
 
@@ -149,10 +218,90 @@ def in_month_sql(period):
         OR EXISTS (SELECT 1 FROM payments p WHERE p.tenant_id = t.id AND p.period = {period}))"""
 
 
-def left_sql(field):
+def left_sql(field, is_pg=False):
     """What is left to pay of one part of a monthly_bills row named b."""
-    return f"""ROUND(COALESCE(b.{field}, 0) - COALESCE((SELECT SUM(p.amount) FROM payments p
-        WHERE p.tenant_id = b.tenant_id AND p.period = b.period AND p.item = '{field}'), 0), 3)"""
+    expr = (f"COALESCE(b.{field}, 0) - COALESCE((SELECT SUM(p.amount) FROM payments p "
+            f"WHERE p.tenant_id = b.tenant_id AND p.period = b.period AND p.item = '{field}'), 0)")
+    if is_pg:
+        return f"ROUND(({expr})::numeric, 3)::double precision"
+    return f"ROUND({expr}, 3)"
+
+
+class PgRow(dict):
+    """Supports both dict-style (row['col'], dict(row)) and tuple-style (row[0]) access."""
+
+    def __init__(self, columns, values):
+        super().__init__(zip(columns, values))
+        self._values = values
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class PgCursor:
+    def __init__(self, cur):
+        self._cur = cur
+        self.rowcount = cur.rowcount
+        self.lastrowid = None
+        self._cols = [d[0] for d in cur.description] if cur.description else None
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        return PgRow(self._cols, row)
+
+    def fetchall(self):
+        if not self._cols:
+            return []
+        return [PgRow(self._cols, row) for row in self._cur.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class PgConnection:
+    """Thin adapter so Database and Auth can run the same queries against PostgreSQL."""
+
+    def __init__(self, raw_con):
+        self._con = raw_con
+
+    @staticmethod
+    def _adapt_sql(sql, params):
+        if isinstance(params, dict):
+            return re.sub(r":([A-Za-z_][A-Za-z0-9_]*)", r"%(\1)s", sql)
+        return sql.replace("?", "%s")
+
+    def execute(self, sql, params=()):
+        adapted = self._adapt_sql(sql, params)
+        is_returning_insert = bool(
+            re.match(r"^\s*INSERT\s+INTO\s+(tenants|credits|expenses)\b", adapted, re.IGNORECASE)
+            and "RETURNING" not in adapted.upper()
+        )
+        if is_returning_insert:
+            adapted = adapted.rstrip().rstrip(";") + " RETURNING id"
+        cur = self._con.cursor()
+        cur.execute(adapted, params)
+        wrapped = PgCursor(cur)
+        if is_returning_insert:
+            row = cur.fetchone()
+            wrapped.lastrowid = row[0] if row else None
+        return wrapped
+
+    def executemany(self, sql, seq_of_params):
+        adapted = sql.replace("?", "%s")
+        cur = self._con.cursor()
+        cur.executemany(adapted, seq_of_params)
+        return PgCursor(cur)
+
+    def executescript(self, script):
+        cur = self._con.cursor()
+        for stmt in script.split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                cur.execute(stmt)
 
 
 class ApiError(Exception):
@@ -164,47 +313,71 @@ class ApiError(Exception):
 
 
 class Database:
-    def __init__(self, path):
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, path=None):
+        self.dsn = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
+        self.is_pg = bool(self.dsn)
+        if self.is_pg:
+            import psycopg2
+            self._pg = psycopg2
+            self.integrity_error = psycopg2.IntegrityError
+            self.path = None
+        else:
+            self._pg = None
+            self.integrity_error = sqlite3.IntegrityError
+            self.path = Path(path or DEFAULT_DB)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         self._prepare()
 
     @contextmanager
     def connect(self):
-        con = sqlite3.connect(self.path)
-        con.row_factory = sqlite3.Row
-        con.execute("PRAGMA foreign_keys = ON")
-        try:
-            with con:  # commit, or roll back on error
-                yield con
-        finally:
-            con.close()
+        if self.is_pg:
+            con = self._pg.connect(self.dsn)
+            try:
+                yield PgConnection(con)
+                con.commit()
+            except Exception:
+                con.rollback()
+                raise
+            finally:
+                con.close()
+        else:
+            con = sqlite3.connect(self.path)
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA foreign_keys = ON")
+            try:
+                with con:  # commit, or roll back on error
+                    yield con
+            finally:
+                con.close()
 
     def _prepare(self):
         with self.connect() as con:
-            con.executescript(SCHEMA)
+            if self.is_pg:
+                con.executescript(PG_SCHEMA)
+            else:
+                con.executescript(SCHEMA)
 
-            # Migrate older databases whose expenses table used "title"
-            # instead of the current application column name, "name".
-            expense_columns = {r["name"] for r in con.execute("PRAGMA table_info(expenses)")}
-            if "name" not in expense_columns and "title" in expense_columns:
-                con.execute("ALTER TABLE expenses RENAME COLUMN title TO name")
-            elif "name" not in expense_columns:
-                con.execute("ALTER TABLE expenses ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+                # Migrate older databases whose expenses table used "title"
+                # instead of the current application column name, "name".
+                expense_columns = {r["name"] for r in con.execute("PRAGMA table_info(expenses)")}
+                if "name" not in expense_columns and "title" in expense_columns:
+                    con.execute("ALTER TABLE expenses RENAME COLUMN title TO name")
+                elif "name" not in expense_columns:
+                    con.execute("ALTER TABLE expenses ADD COLUMN name TEXT NOT NULL DEFAULT ''")
 
-            columns = {r["name"] for r in con.execute("PRAGMA table_info(tenants)")}
-            for column in ("end_date", "id_card"):  # missing in older databases
-                if column not in columns:
-                    con.execute(f"ALTER TABLE tenants ADD COLUMN {column} TEXT DEFAULT ''")
-            # The original program recorded payments for rent only.
-            if "item" not in {r["name"] for r in con.execute("PRAGMA table_info(payments)")}:
-                con.execute("ALTER TABLE payments ADD COLUMN item TEXT NOT NULL DEFAULT 'rent'")
-            # It also had no direction for credits: they were money owed to the owner.
-            columns = {r["name"] for r in con.execute("PRAGMA table_info(credits)")}
-            if "direction" not in columns:
-                con.execute("ALTER TABLE credits ADD COLUMN direction TEXT NOT NULL DEFAULT 'given'")
-            if "paid" not in columns:
-                con.execute("ALTER TABLE credits ADD COLUMN paid REAL NOT NULL DEFAULT 0")
+                columns = {r["name"] for r in con.execute("PRAGMA table_info(tenants)")}
+                for column in ("end_date", "id_card"):  # missing in older databases
+                    if column not in columns:
+                        con.execute(f"ALTER TABLE tenants ADD COLUMN {column} TEXT DEFAULT ''")
+                # The original program recorded payments for rent only.
+                if "item" not in {r["name"] for r in con.execute("PRAGMA table_info(payments)")}:
+                    con.execute("ALTER TABLE payments ADD COLUMN item TEXT NOT NULL DEFAULT 'rent'")
+                # It also had no direction for credits: they were money owed to the owner.
+                columns = {r["name"] for r in con.execute("PRAGMA table_info(credits)")}
+                if "direction" not in columns:
+                    con.execute("ALTER TABLE credits ADD COLUMN direction TEXT NOT NULL DEFAULT 'given'")
+                if "paid" not in columns:
+                    con.execute("ALTER TABLE credits ADD COLUMN paid REAL NOT NULL DEFAULT 0")
             if con.execute("SELECT COUNT(*) FROM units").fetchone()[0] == 0:
                 units = [(f"شقة {i}", "شقة") for i in range(1, 14)]
                 units += [(f"محل {i}", "محل") for i in range(1, 5)]
@@ -248,7 +421,7 @@ class Database:
                     UPDATE monthly_bills SET rent=? WHERE tenant_id=? AND period>=? AND rent=?
                 """, (t["rent"], tenant_id, date.today().strftime("%Y-%m"), old["rent"]))
                 return tenant_id
-            except sqlite3.IntegrityError:
+            except self.integrity_error:
                 raise ApiError(409, "هذه الوحدة مشغولة بساكن آخر.", "unit_id")
 
     def delete_tenant(self, tenant_id):
@@ -280,8 +453,9 @@ class Database:
                     bills[p["tenant_id"]]["payments"].append(
                         {"id": p["id"], "amount": p["amount"],
                          "date": p["payment_date"], "item": p["item"]})
+            greatest = "GREATEST" if self.is_pg else "MAX"
             for old in con.execute(f"""
-                SELECT b.tenant_id, {" + ".join(f"MAX(0, {left_sql(f)})" for f in BILL_FIELDS)} AS remaining
+                SELECT b.tenant_id, {" + ".join(f"{greatest}(0, {left_sql(f, self.is_pg)})" for f in BILL_FIELDS)} AS remaining
                 FROM monthly_bills b JOIN tenants t ON t.id = b.tenant_id
                 WHERE b.period < ? AND {in_month_sql("b.period")}
             """, (period,)):
@@ -305,8 +479,9 @@ class Database:
         if not con.execute("SELECT 1 FROM tenants WHERE id=?", (tenant_id,)).fetchone():
             raise ApiError(404, "هذا الساكن لم يعد موجوداً. حدّث الصفحة.")
         con.execute("""
-            INSERT OR IGNORE INTO monthly_bills(tenant_id, period, rent)
+            INSERT INTO monthly_bills(tenant_id, period, rent)
             SELECT id, ?, rent FROM tenants WHERE id=?
+            ON CONFLICT(tenant_id, period) DO NOTHING
         """, (period, tenant_id))
 
     def add_payments(self, period, tenant_id, data):
@@ -325,7 +500,7 @@ class Database:
             self._open_bill(con, period, tenant_id)  # also takes the write lock before the check
             for field, amount in amounts.items():
                 remaining = con.execute(f"""
-                    SELECT {left_sql(field)} FROM monthly_bills b WHERE b.tenant_id=? AND b.period=?
+                    SELECT {left_sql(field, self.is_pg)} FROM monthly_bills b WHERE b.tenant_id=? AND b.period=?
                 """, (tenant_id, period)).fetchone()[0]
                 if amount > remaining:
                     left = f"{max(remaining, 0):.3f}".rstrip("0").rstrip(".")
@@ -410,15 +585,20 @@ class Database:
             except ApiError:
                 raise ApiError(400, "Écrivez un montant correct, par exemple 120,5.", field)
         with self.connect() as con:
-            con.execute("INSERT OR REPLACE INTO company_payments(period, water, electricity) VALUES (?, ?, ?)",
-                        (period, *values))
+            con.execute("""
+                INSERT INTO company_payments(period, water, electricity) VALUES (?, ?, ?)
+                ON CONFLICT(period) DO UPDATE SET water=EXCLUDED.water, electricity=EXCLUDED.electricity
+            """, (period, *values))
 
     def save_report(self, period, data):
         text = data.get("text") if isinstance(data, dict) else None
         if not isinstance(text, str) or len(text) > 20000:
             raise ApiError(400, "Le texte est trop long (20 000 caractères au maximum).", "text")
         with self.connect() as con:
-            con.execute("INSERT OR REPLACE INTO monthly_reports(period, body) VALUES (?, ?)", (period, text.strip()))
+            con.execute("""
+                INSERT INTO monthly_reports(period, body) VALUES (?, ?)
+                ON CONFLICT(period) DO UPDATE SET body=EXCLUDED.body
+            """, (period, text.strip()))
 
     def records(self, kind):
         table, date_column, _ = RECORDS[kind]
@@ -596,7 +776,7 @@ class Handler(BaseHTTPRequestHandler):
     def check_login(self, method, path):
         """True if the request may go on. Otherwise the answer has been sent."""
         if not self.auth.has_password():
-            if self.is_local:
+            if self.is_local or os.environ.get("VERCEL"):
                 return True
             raise ApiError(403, "أنشئ الحساب أولاً من الحاسوب، في صفحة الإعدادات.")
         if method == "GET" and path in PUBLIC_PATHS or method == "POST" and path == "/api/login":

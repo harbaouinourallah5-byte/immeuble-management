@@ -45,16 +45,19 @@ class WsgiHandler(Handler):
         print(format % args, file=sys.stderr)
 
 
-def make_application(db_path, hosts):
+def make_application(db_path=DEFAULT_DB, hosts=None):
     db = Database(db_path)
     auth = Auth(db)  # one object, so that it can count wrong passwords
-    hosts = {h.lower() for h in hosts}
+    allowed_hosts = {h.lower() for h in hosts} if hosts is not None else None
 
     def application(environ, start_response):
         host = environ.get("HTTP_HOST", "").lower()
         handler = WsgiHandler(environ)
         handler.db, handler.auth = db, auth
-        handler.public_host = host if host in hosts else None
+        if allowed_hosts is None:
+            handler.public_host = host or None
+        else:
+            handler.public_host = host if host in allowed_hosts else None
         method = environ["REQUEST_METHOD"]
         if method in ("GET", "POST", "PUT", "DELETE"):
             handler.dispatch(method)

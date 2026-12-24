@@ -65,8 +65,10 @@ class Auth:
         salt = secrets.token_bytes(16)
         value = f"{salt.hex()}:{hash_password(password, salt).hex()}"
         with self.db.connect() as con:
-            con.executemany("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)",
-                            [("username", username), ("password", value)])
+            con.executemany(
+                "INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+                [("username", username), ("password", value)],
+            )
             con.execute("DELETE FROM sessions")
 
     def remove_password(self):
