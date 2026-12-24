@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -316,6 +317,8 @@ class Database:
     def __init__(self, path=None):
         self.dsn = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
         self.is_pg = bool(self.dsn)
+        self._pg_con = None
+        self._pg_lock = threading.Lock()
         if self.is_pg:
             import psycopg2
             self._pg = psycopg2
@@ -328,18 +331,32 @@ class Database:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._prepare()
 
+    def _get_pg_con(self):
+        if self._pg_con is None or self._pg_con.closed:
+            self._pg_con = self._pg.connect(self.dsn)
+        return self._pg_con
+
     @contextmanager
     def connect(self):
         if self.is_pg:
-            con = self._pg.connect(self.dsn)
-            try:
-                yield PgConnection(con)
-                con.commit()
-            except Exception:
-                con.rollback()
-                raise
-            finally:
-                con.close()
+            with self._pg_lock:
+                con = self._get_pg_con()
+                try:
+                    yield PgConnection(con)
+                    con.commit()
+                except self._pg.Error:
+                    try:
+                        con.rollback()
+                    except Exception:
+                        pass
+                    self._pg_con = None
+                    raise
+                except Exception:
+                    try:
+                        con.rollback()
+                    except Exception:
+                        self._pg_con = None
+                    raise
         else:
             con = sqlite3.connect(self.path)
             con.row_factory = sqlite3.Row
@@ -832,7 +849,8 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, method, path):
         if method == "GET" and path in STATIC_FILES:
             name, content_type = STATIC_FILES[path]
-            return self.send_body(200, content_type, (STATIC_DIR / name).read_bytes())
+            cache = "no-store" if content_type.startswith("text/html") else "public, max-age=3600"
+            return self.send_body(200, content_type, (STATIC_DIR / name).read_bytes(), cache=cache)
         if method == "GET" and re.fullmatch(f"/reports/{PERIOD}", path):
             return self.send_body(200, "text/html; charset=utf-8", (STATIC_DIR / "report.html").read_bytes())
         match = re.fullmatch(f"/reports/({PERIOD})/print", path)
@@ -921,13 +939,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_body(status, "application/json; charset=utf-8", body, cookie)
 
     def send_body(self, status, content_type, body, cookie=None,
-                  csp="default-src 'self'; img-src 'self' data:; frame-ancestors 'self'"):
+                  csp="default-src 'self'; img-src 'self' data:; frame-ancestors 'self'",
+                  cache="no-store"):
         self.send_response(status)
         if cookie:
             self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", csp)
         self.end_headers()
