@@ -57,6 +57,34 @@ nav a[aria-current] { background: var(--petrol-dark); font-weight: 600; box-shad
 .btn-plain { background: none; border-color: var(--line); }
 .btn-plain:hover { background: var(--hover); }
 
+/* Offline / Sync Bar */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--shop-bg);
+  color: var(--shop);
+  border-bottom: 1px solid #ebd5a7;
+  font-size: 14px;
+  font-weight: 600;
+}
+.offline-bar.is-offline {
+  background: #2c3e3d;
+  color: #fff;
+  border-bottom-color: #1f2e2d;
+}
+.offline-sync-btn {
+  border: 1px solid currentColor;
+  background: none;
+  border-radius: 6px;
+  padding: 3px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.offline-sync-btn:hover { background: rgba(0, 0, 0, .06); }
+
 /* Summary */
 .summary { display: flex; flex-wrap: wrap; gap: 12px 56px; padding-block: 26px; }
 .summary dt { color: var(--muted); font-size: 15px; }

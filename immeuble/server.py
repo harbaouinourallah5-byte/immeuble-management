@@ -54,11 +54,13 @@ STATIC_FILES = {
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/monthly": ("monthly.html", "text/html; charset=utf-8"),
     "/monthly.js": ("monthly.js", "text/javascript; charset=utf-8"),
+    "/report.html": ("report.html", "text/html; charset=utf-8"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
 }
 
 # What the login page itself needs; none of it holds any data.
 PUBLIC_PATHS = {"/login", "/login.js", "/common.js", "/style.css", "/manifest.webmanifest",
-                "/icon-180.png", "/icon-192.png", "/icon-512.png"}
+                "/icon-180.png", "/icon-192.png", "/icon-512.png", "/sw.js"}
 COOKIE = "session"
 
 PERIOD = r"[0-9]{4}-(?:0[1-9]|1[0-2])"
@@ -849,7 +851,7 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, method, path):
         if method == "GET" and path in STATIC_FILES:
             name, content_type = STATIC_FILES[path]
-            cache = "no-store" if content_type.startswith("text/html") else "public, max-age=3600"
+            cache = "no-store" if (content_type.startswith("text/html") or path == "/sw.js") else "public, max-age=3600"
             return self.send_body(200, content_type, (STATIC_DIR / name).read_bytes(), cache=cache)
         if method == "GET" and re.fullmatch(f"/reports/{PERIOD}", path):
             return self.send_body(200, "text/html; charset=utf-8", (STATIC_DIR / "report.html").read_bytes())
