@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "immeuble-v1";
+const CACHE_NAME = "immeuble-v2";
 
 const PUBLIC_SHELL = [
   "/login",

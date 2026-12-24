@@ -492,6 +492,69 @@ async function updateOfflineBanner(syncing = false) {
   }
 }
 
+// --- Offline login verifier (salted SHA-256, never stores plaintext password) ---
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function saveOfflineAuth(username, password) {
+  if (!crypto?.subtle || !username || !password) return;
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+  const salt = [...saltBytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hash = await sha256Hex(`${salt}:${username.trim().toLowerCase()}\0${password}`);
+  await cachePut("__offline_auth", { salt, hash });
+}
+
+async function verifyOfflineAuth(username, password) {
+  const saved = await cacheGet("__offline_auth");
+  if (!saved) {
+    throw new Error(FRENCH
+      ? "Connectez-vous une première fois en ligne sur cet appareil."
+      : "سجّل الدخول أولاً أثناء الاتصال بالإنترنت على هذا الجهاز.");
+  }
+  if (!crypto?.subtle) {
+    throw new Error(FRENCH ? "Connexion impossible hors ligne." : "يتطلب هذا الإجراء اتصالاً بالإنترنت.");
+  }
+  const hash = await sha256Hex(`${saved.salt}:${String(username || "").trim().toLowerCase()}\0${password || ""}`);
+  if (hash !== saved.hash) {
+    const err = new Error(FRENCH ? "Identifiants incorrects." : "اسم المستخدم أو كلمة السر غير صحيحة.");
+    err.field = "password";
+    throw err;
+  }
+  return { ok: true };
+}
+
+async function warmOfflineData() {
+  if (!navigator.onLine || location.pathname === "/login") return;
+  try {
+    if (sessionStorage.getItem("immeuble_warmed")) return;
+    sessionStorage.setItem("immeuble_warmed", "1");
+  } catch { /* ignore */ }
+  const period = localToday().slice(0, 7);
+  const endpoints = [
+    "/api/units",
+    `/api/bills/${period}`,
+    "/api/credits",
+    "/api/expenses",
+    "/api/reports",
+    `/api/report/${period}`,
+    "/api/account",
+  ];
+  for (const ep of endpoints) {
+    if (!navigator.onLine) break;
+    try {
+      const existing = await cacheGet(ep);
+      if (existing !== undefined) continue;
+      const res = await fetch(ep);
+      if (res.ok) {
+        const data = await res.json();
+        await cachePut(ep, data);
+      }
+    } catch { /* ignore */ }
+  }
+}
+
 async function api(method, path, body) {
   const isAuth = AUTH_PATHS.has(path);
 
@@ -530,7 +593,11 @@ async function api(method, path, body) {
 
   // Write request (POST / PUT / DELETE)
   if (isAuth) {
+    if (path === "/api/login" && !navigator.onLine) {
+      return verifyOfflineAuth(body?.username, body?.password);
+    }
     let response;
+    let networkFailed = false;
     try {
       response = await fetch(path, {
         method,
@@ -538,6 +605,12 @@ async function api(method, path, body) {
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch {
+      networkFailed = true;
+    }
+    if (networkFailed) {
+      if (path === "/api/login") {
+        return verifyOfflineAuth(body?.username, body?.password);
+      }
       throw new Error(FRENCH ? "Connexion impossible hors ligne." : "يتطلب هذا الإجراء اتصالاً بالإنترنت.");
     }
     const data = await response.json().catch(() => ({}));
@@ -546,6 +619,11 @@ async function api(method, path, body) {
       const error = new Error(data.error || (FRENCH ? "Une erreur est survenue." : "حدث خطأ غير متوقع."));
       error.field = data.field;
       throw error;
+    }
+    if (path === "/api/login" && body?.username && body?.password) {
+      await saveOfflineAuth(body.username, body.password);
+    } else if (path === "/api/password" && body?.username && body?.new_password) {
+      await saveOfflineAuth(body.username, body.new_password);
     }
     return data;
   }
@@ -586,25 +664,27 @@ async function api(method, path, body) {
 
 // Register Service Worker & wire online/offline listeners.
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").then((reg) => {
-      if (location.pathname !== "/login") {
-        const sw = reg.active || reg.waiting || reg.installing;
-        if (sw) sw.postMessage({ type: "WARM_CACHE" });
-        navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: "WARM_CACHE" }));
-      }
-    }).catch(() => {});
-  });
+  navigator.serviceWorker.register("/sw.js").then((reg) => {
+    if (location.pathname !== "/login") {
+      const sw = reg.active || reg.waiting || reg.installing;
+      if (sw) sw.postMessage({ type: "WARM_CACHE" });
+      navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: "WARM_CACHE" }));
+    }
+  }).catch(() => {});
 }
 
 window.addEventListener("online", () => {
   updateOfflineBanner(false);
   syncQueue();
+  warmOfflineData();
 });
 window.addEventListener("offline", () => updateOfflineBanner(false));
 document.addEventListener("DOMContentLoaded", () => {
   updateOfflineBanner(false);
-  if (navigator.onLine) syncQueue();
+  if (navigator.onLine) {
+    syncQueue();
+    setTimeout(warmOfflineData, 600);
+  }
 });
 
 // Thousands are split by a space: a comma would look like the decimal comma people type.
