@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عمارة النجاح | الحساب الشهري</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>الإيجار وفواتير الماء والكهرباء</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar month-bar">
+      <h2 id="month-title" data-title="حساب شهر"></h2>
+      <div class="month-picker">
+        <button class="btn btn-plain" id="prev" type="button">الشهر السابق</button>
+        <input id="month" type="month" aria-label="اختر الشهر" required>
+        <button class="btn btn-plain" id="next" type="button">الشهر التالي</button>
+      </div>
+      <p class="hint" id="missing" role="status"></p>
+    </div>
+
+    <p class="error" id="save-error" role="alert"></p>
+
+    <div class="table-box">
+      <table class="bills" aria-labelledby="month-title">
+        <thead>
+          <tr>
+            <th scope="col">الوحدة</th>
+            <th scope="col">الاسم</th>
+            <th scope="col">الإيجار (د.ت)</th>
+            <th scope="col">فاتورة الماء (د.ت)</th>
+            <th scope="col">فاتورة الكهرباء (د.ت)</th>
+            <th scope="col">المجموع</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="totals"></tfoot>
+      </table>
+      <p class="message" id="message" role="status">جارٍ التحميل…</p>
+    </div>
+    <p class="hint foot-hint">اكتب المبلغ ثم اضغط Enter، فيُحفظ تلقائياً. تغيير الإيجار هنا يخص هذا الشهر فقط.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/month.js"></script>
+  <script src="/monthly.js"></script>
+</body>
+</html>

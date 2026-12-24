@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Immeuble Ennajah | Rapport</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top" lang="ar" dir="rtl">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>التقرير الشهري للمالك</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="back"><a href="/reports">Tous les rapports</a></p>
+    <div class="toolbar">
+      <h2 id="month-title"></h2>
+      <div class="month-picker">
+        <a class="btn btn-plain" id="prev">Mois précédent</a>
+        <a class="btn btn-plain" id="next">Mois suivant</a>
+      </div>
+      <button class="btn btn-accent" id="pdf" type="button">Télécharger le PDF</button>
+    </div>
+    <p class="error" id="save-error" role="alert"></p>
+    <div id="sums"></div>
+    <div class="table-box" id="table" tabindex="0" role="region" aria-labelledby="month-title"></div>
+    <p class="hint foot-hint">Montants en dinars tunisiens (DT). « — » : facture pas encore saisie.</p>
+
+    <div id="summary"></div>
+    <form class="companies" id="companies" novalidate>
+      <h3>Payé aux sociétés ce mois</h3>
+      <div class="companies-row">
+        <label>Eau (DT)
+          <input name="water" inputmode="decimal" autocomplete="off" placeholder="Montant payé">
+        </label>
+        <label>Électricité (DT)
+          <input name="electricity" inputmode="decimal" autocomplete="off" placeholder="Montant payé">
+        </label>
+        <button class="btn btn-main" type="submit">Enregistrer</button>
+      </div>
+      <p class="error" id="companies-error" role="alert"></p>
+    </form>
+
+    <section class="remarks" aria-labelledby="remarks-title">
+      <h3 id="remarks-title">Observations</h3>
+      <div id="read" hidden>
+        <p class="remark-text" id="read-text"></p>
+        <button class="btn btn-main" id="edit" type="button">Modifier</button>
+      </div>
+      <div id="write" hidden>
+        <textarea id="text" rows="8" maxlength="20000" dir="auto" aria-labelledby="remarks-title" placeholder="Écrivez ici votre paragraphe pour le propriétaire"></textarea>
+        <button class="btn btn-main" id="save" type="button">Enregistrer</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/month.js"></script>
+  <script src="/report.js"></script>
+</body>
+</html>

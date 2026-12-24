@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عمارة النجاح | سجل السكان</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p id="building-size"></p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+      <button class="btn btn-accent" id="add-btn" type="button">إضافة ساكن</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <dl class="summary" aria-label="ملخص العمارة">
+      <div><dt>وحدات مؤجرة</dt><dd id="sum-occupied">–</dd></div>
+      <div><dt>وحدات شاغرة</dt><dd id="sum-vacant">–</dd></div>
+      <div><dt>مجموع الإيجار الشهري</dt><dd id="sum-rent">–</dd></div>
+    </dl>
+
+    <section aria-labelledby="table-title">
+      <div class="toolbar">
+        <h2 id="table-title">سجل السكان</h2>
+        <div class="filters" role="group" aria-label="تصفية الوحدات">
+          <button type="button" data-filter="all" aria-pressed="true">الكل</button>
+          <button type="button" data-filter="شقة" aria-pressed="false">الشقق</button>
+          <button type="button" data-filter="محل" aria-pressed="false">المحلات</button>
+          <button type="button" data-filter="vacant" aria-pressed="false">الشاغرة</button>
+        </div>
+        <input id="search" type="search" aria-label="بحث" placeholder="ابحث بالاسم أو البطاقة أو الهاتف" autocomplete="off">
+      </div>
+
+      <div class="table-box">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">الوحدة</th>
+              <th scope="col">الاسم</th>
+              <th scope="col">بطاقة التعريف</th>
+              <th scope="col">الهاتف</th>
+              <th scope="col">الإيجار الشهري</th>
+              <th scope="col">بداية العقد</th>
+              <th scope="col">نهاية العقد</th>
+              <th scope="col"><span class="sr">إجراءات</span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="message" id="message" role="status">جارٍ التحميل…</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="tenant-form" novalidate>
+      <h2 id="form-title"></h2>
+      <div class="grid">
+        <label class="wide">الاسم الكامل
+          <input name="name" maxlength="120" autocomplete="off">
+        </label>
+        <label>رقم بطاقة التعريف
+          <input name="id_card" maxlength="40" inputmode="numeric" dir="ltr" autocomplete="off">
+        </label>
+        <label>رقم الهاتف
+          <input name="phone" type="tel" maxlength="40" dir="ltr" autocomplete="off">
+        </label>
+        <label>الوحدة
+          <select name="unit_id"></select>
+        </label>
+        <label>الإيجار الشهري (د.ت)
+          <input name="rent" inputmode="decimal" dir="ltr" autocomplete="off">
+        </label>
+        <label>بداية العقد
+          <input name="start_date" type="date">
+        </label>
+        <label>نهاية العقد
+          <input name="end_date" type="date">
+        </label>
+        <label class="wide">ملاحظات
+          <textarea name="notes" rows="2" maxlength="1000"></textarea>
+        </label>
+      </div>
+      <p class="error" id="form-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn btn-main" type="submit">حفظ</button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">حذف الساكن</h2>
+    <p id="delete-text"></p>
+    <p class="error" id="delete-error" role="alert"></p>
+    <div class="actions">
+      <button class="btn btn-danger" id="delete-confirm" type="button">حذف نهائي</button>
+      <button class="btn btn-plain" type="button" data-close autofocus>إلغاء</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

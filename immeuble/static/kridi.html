@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عمارة النجاح | الكريدي</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>ما أعطيته وما أخذته</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+      <button class="btn btn-accent" id="add-btn" type="button">إضافة كريدي</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <dl class="summary" aria-label="ملخص الكريدي">
+      <div><dt>لي عند الناس</dt><dd id="sum-given">–</dd></div>
+      <div><dt>عليّ للناس</dt><dd id="sum-taken">–</dd></div>
+    </dl>
+    <div class="toolbar">
+      <h2 id="table-title">سجل الكريدي</h2>
+      <div class="filters" role="group" aria-label="تصفية الكريدي">
+        <button type="button" data-filter="all" aria-pressed="true">الكل</button>
+        <button type="button" data-filter="given" aria-pressed="false">أعطيت</button>
+        <button type="button" data-filter="taken" aria-pressed="false">أخذت</button>
+      </div>
+    </div>
+    <div class="table-box">
+      <table class="bills" aria-labelledby="table-title">
+        <thead>
+          <tr>
+            <th scope="col">النوع</th>
+            <th scope="col">الشخص</th>
+            <th scope="col">المبلغ</th>
+            <th scope="col">سُدِّد منه</th>
+            <th scope="col">الباقي</th>
+            <th scope="col">التاريخ</th>
+            <th scope="col"><span class="sr">إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="message" id="message" role="status">جارٍ التحميل…</p>
+    </div>
+  </main>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="kridi-form" novalidate>
+      <h2 id="form-title"></h2>
+      <fieldset class="choices">
+        <legend>نوع الكريدي</legend>
+        <label><input type="radio" name="direction" value="given"> أعطيت (لي عنده)</label>
+        <label><input type="radio" name="direction" value="taken"> أخذت (عليّ له)</label>
+      </fieldset>
+      <div class="grid">
+        <label class="wide"><span id="person-label"></span>
+          <input name="person_name" maxlength="120" autocomplete="off">
+        </label>
+        <label>المبلغ (د.ت)
+          <input name="amount" inputmode="decimal" dir="ltr" autocomplete="off">
+        </label>
+        <label>سُدِّد منه حتى الآن (د.ت)
+          <input name="paid" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="0">
+        </label>
+        <label>التاريخ
+          <input name="credit_date" type="date">
+        </label>
+        <label class="wide">ملاحظات
+          <textarea name="notes" rows="2" maxlength="1000"></textarea>
+        </label>
+      </div>
+      <p class="error" id="form-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn btn-main" type="submit">حفظ</button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/kridi.js"></script>
+</body>
+</html>

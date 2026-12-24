@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Immeuble Ennajah | Rapports</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top" lang="ar" dir="rtl">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>تقرير لكل شهر</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar month-bar">
+      <h2 id="title">Rapports mensuels</h2>
+      <form class="month-picker" id="open-form">
+        <input id="month" type="month" aria-label="Choisir un autre mois" required>
+        <button class="btn btn-plain" type="submit">Ouvrir ce mois</button>
+      </form>
+    </div>
+    <div class="table-box">
+      <table class="bills" aria-labelledby="title">
+        <thead>
+          <tr>
+            <th scope="col">Mois</th>
+            <th scope="col">Total</th>
+            <th scope="col">Payé</th>
+            <th scope="col">Reste</th>
+            <th scope="col">Observations</th>
+            <th scope="col"><span class="sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="message" id="message" role="status">Chargement…</p>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/month.js"></script>
+  <script src="/reports.js"></script>
+</body>
+</html>

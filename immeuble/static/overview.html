@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عمارة النجاح | كل المعلومات</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>كل الوحدات والسكان والمال</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar month-bar">
+      <h2 id="month-title" data-title="كل المعلومات،"></h2>
+      <div class="month-picker">
+        <button class="btn btn-plain" id="prev" type="button">الشهر السابق</button>
+        <input id="month" type="month" aria-label="اختر الشهر" required>
+        <button class="btn btn-plain" id="next" type="button">الشهر التالي</button>
+      </div>
+    </div>
+    <div class="table-box">
+      <table aria-labelledby="month-title">
+        <thead>
+          <tr>
+            <th scope="col">الوحدة</th>
+            <th scope="col">الساكن</th>
+            <th scope="col">العقد</th>
+            <th scope="col">الإيجار</th>
+            <th scope="col">الماء</th>
+            <th scope="col">الكهرباء</th>
+            <th scope="col">المجموع</th>
+            <th scope="col">المدفوع</th>
+            <th scope="col">الباقي</th>
+            <th scope="col">ديون سابقة</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="totals"></tfoot>
+      </table>
+      <p class="message" id="message" role="status">جارٍ التحميل…</p>
+    </div>
+    <p class="hint foot-hint">الأرقام بالدينار (د.ت). العقد والهاتف كما هي مسجلة اليوم، والمبالغ تخص الشهر المختار.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/month.js"></script>
+  <script src="/overview.js"></script>
+</body>
+</html>

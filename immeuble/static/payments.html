@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عمارة النجاح | الدفعات</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f4c4a">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>عمارة النجاح</h1>
+        <p>من دفع ومن بقي عليه</p>
+      </div>
+      <nav id="nav" aria-label="الصفحات"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar month-bar">
+      <h2 id="month-title" data-title="دفعات شهر"></h2>
+      <div class="month-picker">
+        <button class="btn btn-plain" id="prev" type="button">الشهر السابق</button>
+        <input id="month" type="month" aria-label="اختر الشهر" required>
+        <button class="btn btn-plain" id="next" type="button">الشهر التالي</button>
+      </div>
+      <p class="hint" id="progress" role="status"></p>
+    </div>
+
+    <div class="filters pay-filters" role="group" aria-label="تصفية السكان">
+      <button type="button" data-filter="all" aria-pressed="true">الكل</button>
+      <button type="button" data-filter="unpaid" aria-pressed="false">بقي عليهم</button>
+      <button type="button" data-filter="paid" aria-pressed="false">دفعوا كل شيء</button>
+    </div>
+
+    <div class="table-box">
+      <table class="bills" aria-labelledby="month-title">
+        <thead>
+          <tr>
+            <th scope="col">الوحدة</th>
+            <th scope="col">الاسم</th>
+            <th scope="col">الإيجار</th>
+            <th scope="col">الماء</th>
+            <th scope="col">الكهرباء</th>
+            <th scope="col">الباقي</th>
+            <th scope="col"><span class="sr">إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="totals"></tfoot>
+      </table>
+      <p class="message" id="message" role="status">جارٍ التحميل…</p>
+    </div>
+    <p class="hint foot-hint">تُدخل مبالغ الفواتير في صفحة الحساب الشهري. يصبح الساكن «متأخراً» إذا انتهى الشهر وبقي عليه مبلغ.</p>
+  </main>
+
+  <dialog id="pay-dialog" aria-labelledby="pay-title">
+    <h2 id="pay-title"></h2>
+    <dl class="pay-sums">
+      <div><dt>المطلوب</dt><dd id="pay-due"></dd></div>
+      <div><dt>المدفوع</dt><dd id="pay-paid"></dd></div>
+      <div><dt>الباقي</dt><dd id="pay-remaining"></dd></div>
+    </dl>
+    <ul class="pay-list" id="pay-list" aria-label="الدفعات المسجلة"></ul>
+    <p class="error" id="pay-error" role="alert"></p>
+    <form id="pay-form" novalidate>
+      <fieldset>
+        <legend>ماذا دفع الآن؟</legend>
+        <div id="pay-items"></div>
+      </fieldset>
+      <label class="pay-date">تاريخ الدفع
+        <input name="date" type="date">
+      </label>
+      <div class="actions">
+        <button class="btn btn-main" type="submit" id="pay-submit">تسجيل الدفعة</button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </div>
+    </form>
+    <div class="actions" id="pay-done">
+      <button class="btn btn-plain" type="button" data-close>إغلاق</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/common.js"></script>
+  <script src="/month.js"></script>
+  <script src="/payments.js"></script>
+</body>
+</html>
